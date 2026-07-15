@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MBL Multi-Stat Career Dashboard</title>
+  <!-- Load Plotly library -->
+  <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+  <style>
+    body {
+      background-color: #0b0e14;
+      color: #e1e7ed;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+    h1 {
+      font-size: 1.6rem;
+      text-align: center;
+      margin-bottom: 5px;
+    }
+    p {
+      color: #a0aec0;
+      font-size: 0.9rem;
+      text-align: center;
+      margin-top: 0;
+      margin-bottom: 20px;
+    }
+    #dashboard-container {
+      width: 100%;
+      max-width: 1100px;
+      background-color: #0f131a;
+      border-radius: 12px;
+      padding: 15px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      box-sizing: border-box;
+      position: relative;
+    }
+    
+    /* Control Row: Stat Switcher Button & Global Selectors */
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #2d3748;
+    }
+    
+    .global-btn-group {
+      display: flex;
+      gap: 10px;
+    }
+
+    .global-btn {
+      background-color: #2d3748;
+      color: #cbd5e0;
+      border: 1px solid #4a5568;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .global-btn:hover {
+      background-color: #4a5568;
+      color: #ffffff;
+    }
+
+    /* Floating Menu Button */
+    #menu-trigger {
+      background-color: #3182ce;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 6px rgba(49, 130, 206, 0.3);
+      transition: all 0.2s;
+    }
+
+    #menu-trigger:hover {
+      background-color: #2b6cb0;
+      transform: translateY(-1px);
+    }
+
+    #chart {
+      width: 100%;
+      height: 550px;
+    }
+    
+    /* 8x7 Custom Grid Layout for 56 Players */
+    #legend-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 8px;
+      margin-top: 25px;
+      padding-top: 15px;
+      border-top: 1px solid #2d3748;
+    }
+    
+    .legend-btn {
+      background-color: #1a202c;
+      color: #cbd5e0;
+      border: 1px solid #2d3748;
+      border-radius: 6px;
+      padding: 8px 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .legend-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    }
+
+    /* Inactive State when player is toggled off */
+    .legend-btn.inactive {
+      background-color: #0d1117 !important;
+      color: #4a5568 !important;
+      border-color: #1a202c !important;
+      box-shadow: none !important;
+      text-decoration: line-through;
+    }
+
+    /* Expandable Sliding Sidebar Drawer */
+    #sidebar {
+      position: fixed;
+      top: 0;
+      right: -300px;
+      width: 280px;
+      height: 100%;
+      background-color: #111622;
+      box-shadow: -4px 0 20px rgba(0,0,0,0.6);
+      z-index: 1000;
+      transition: right 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      padding: 25px 20px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #sidebar.open {
+      right: 0;
+    }
+
+    #sidebar h3 {
+      margin-top: 0;
+      border-bottom: 1px solid #2d3748;
+      padding-bottom: 10px;
+      font-size: 1.2rem;
+    }
+
+    .sidebar-close {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      background: none;
+      border: none;
+      color: #a0aec0;
+      font-size: 1.4rem;
+      cursor: pointer;
+    }
+
+    .stat-option {
+      background-color: #1d2433;
+      border: 1px solid #2d3748;
+      color: #cbd5e0;
+      padding: 12px 15px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      text-align: left;
+      transition: all 0.2s;
+    }
+
+    .stat-option:hover {
+      background-color: #2d3748;
+      color: #fff;
+    }
+
+    .stat-option.active {
+      background-color: #3182ce;
+      border-color: #4299e1;
+      color: #fff;
+      box-shadow: 0 0 8px rgba(66, 153, 225, 0.4);
+    }
+
+    /* Overlay backscreen when drawer is open */
+    #overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: rgba(0,0,0,0.5);
+      z-index: 999;
+    }
+
+    #overlay.show {
+      display: block;
+    }
+
+    /* Responsive scaling for smaller devices */
+    @media (max-width: 768px) {
+      #legend-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .legend-btn {
+        font-size: 0.7rem;
+        padding: 6px 2px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Mario Baseball League</h1>
+  <p>Interactive Career Stats Dashboard</p>
+
+  <div id="dashboard-container">
+    <!-- Action Controls Row -->
+    <div class="control-header">
+      <div class="global-btn-group">
+        <button class="global-btn" id="selectAllBtn">Select All</button>
+        <button class="global-btn" id="clearAllBtn">Clear All</button>
+      </div>
+      <button id="menu-trigger">
+        📊 Select Stat
+      </button>
+    </div>
+
+    <!-- Chart Container -->
+    <div id="chart"></div>
+    
+    <!-- Custom 8x7 Interactive Grid Menu -->
+    <div id="legend-grid"></div>
+  </div>
+
+  <!-- Sidebar Control Drawer -->
+  <div id="sidebar">
+    <button class="sidebar-close" id="sidebarClose">&times;</button>
+    <h3>Select Statistic</h3>
+    <button class="stat-option active" data-stat="OPS">OPS (On-Base + Slugging)</button>
+    <button class="stat-option" data-stat="AVG">AVG (Batting Average)</button>
+    <button class="stat-option" data-stat="OBP">OBP (On-Base %)</button>
+    <button class="stat-option" data-stat="SLG">SLG (Slugging %)</button>
+  </div>
+
+  <!-- Backdrop Overlay -->
+  <div id="overlay"></div>
+
+  <script>
+    // Embedded 56-Player League Dataset supporting multi-stats
+    const players = [
+      {"name": "Red Parakoopa", "OPS": [null, 1.351, null, null], "AVG": [null, 0.463, null, null], "OBP": [null, 0.594, null, null], "SLG": [null, 0.757, null, null]},
+      {"name": "Green Parakoopa", "OPS": [null, 1.405, null, null], "AVG": [null, 0.482, null, null], "OBP": [null, 0.618, null, null], "SLG": [null, 0.787, null, null]},
+      {"name": "Red Dry Bones", "OPS": [0.872, 1.110, 1.339, 0.633], "AVG": [0.300, 0.381, 0.459, 0.218], "OBP": [0.384, 0.488, 0.589, 0.279], "SLG": [0.488, 0.622, 0.750, 0.354]},
+      {"name": "Yoshi", "OPS": [1.123, 1.365, 1.353, 0.643], "AVG": [0.386, 0.469, 0.465, 0.221], "OBP": [0.494, 0.601, 0.595, 0.283], "SLG": [0.629, 0.764, 0.758, 0.360]},
+      {"name": "Toadette", "OPS": [0.776, 0.774, 0.727, 0.645], "AVG": [0.266, 0.266, 0.250, 0.222], "OBP": [0.341, 0.341, 0.320, 0.284], "SLG": [0.435, 0.433, 0.407, 0.361]},
+      {"name": "Green Dry Bones", "OPS": [1.503, 1.341, 0.600, 0.857], "AVG": [0.516, 0.460, 0.206, 0.294], "OBP": [0.661, 0.590, 0.264, 0.377], "SLG": [0.842, 0.751, 0.336, 0.480]},
+      {"name": "Donkey Kong", "OPS": [1.678, 1.625, 2.086, 0.850], "AVG": [0.576, 0.558, 0.716, 0.292], "OBP": [0.738, 0.715, 0.918, 0.374], "SLG": [0.940, 0.910, 1.168, 0.476]},
+      {"name": "Red Noki", "OPS": [1.479, 1.050, 0.643, 0.917], "AVG": [0.508, 0.360, 0.221, 0.315], "OBP": [0.651, 0.462, 0.283, 0.403], "SLG": [0.828, 0.588, 0.360, 0.514]},
+      {"name": "Dry Bones", "OPS": [1.144, 1.054, 1.139, 0.917], "AVG": [0.393, 0.362, 0.391, 0.315], "OBP": [0.503, 0.464, 0.501, 0.403], "SLG": [0.641, 0.590, 0.638, 0.514]},
+      {"name": "Green Noki", "OPS": [1.000, 1.455, 1.026, 0.938], "AVG": [0.343, 0.500, 0.352, 0.322], "OBP": [0.440, 0.640, 0.451, 0.413], "SLG": [0.560, 0.815, 0.575, 0.525]},
+      {"name": "Baby Mario", "OPS": [1.000, 1.044, 1.087, 0.938], "AVG": [0.343, 0.358, 0.373, 0.322], "OBP": [0.440, 0.459, 0.478, 0.413], "SLG": [0.560, 0.585, 0.609, 0.525]},
+      {"name": "Bowser", "OPS": [2.421, 2.049, 1.761, 1.000], "AVG": [0.831, 0.704, 0.605, 0.343], "OBP": [1.065, 0.902, 0.775, 0.440], "SLG": [1.356, 1.147, 0.986, 0.560]},
+      {"name": "Yellow Magikoopa", "OPS": [0.704, 1.018, 1.100, 1.000], "AVG": [0.242, 0.349, 0.378, 0.343], "OBP": [0.310, 0.448, 0.484, 0.440], "SLG": [0.394, 0.570, 0.616, 0.560]},
+      {"name": "Paragoomba", "OPS": [1.300, 1.222, 1.514, 1.050], "AVG": [0.446, 0.419, 0.519, 0.360], "OBP": [0.572, 0.538, 0.666, 0.462], "SLG": [0.728, 0.684, 0.848, 0.588]},
+      {"name": "Baby Luigi", "OPS": [1.206, 1.384, 1.024, 1.059], "AVG": [0.414, 0.475, 0.352, 0.363], "OBP": [0.531, 0.609, 0.451, 0.466], "SLG": [0.675, 0.775, 0.573, 0.593]},
+      {"name": "Monty Mole", "OPS": [1.211, 1.024, 1.023, 1.063], "AVG": [0.416, 0.352, 0.351, 0.365], "OBP": [0.533, 0.451, 0.450, 0.468], "SLG": [0.678, 0.573, 0.573, 0.595]},
+      {"name": "Red Pianta", "OPS": [1.156, 1.138, 0.854, 1.083], "AVG": [0.397, 0.391, 0.293, 0.372], "OBP": [0.509, 0.501, 0.376, 0.477], "SLG": [0.647, 0.637, 0.478, 0.606]},
+      {"name": "Purple Toad", "OPS": [1.424, 1.016, 1.606, 1.100], "AVG": [0.489, 0.349, 0.551, 0.378], "OBP": [0.627, 0.447, 0.707, 0.484], "SLG": [0.797, 0.569, 0.899, 0.616]},
+      {"name": "Dixie Kong", "OPS": [1.458, 1.061, 0.893, 1.107], "AVG": [0.500, 0.364, 0.307, 0.380], "OBP": [0.642, 0.467, 0.393, 0.487], "SLG": [0.816, 0.594, 0.500, 0.620]},
+      {"name": "Red Shy Guy", "OPS": [1.389, 1.350, 1.267, 1.111], "AVG": [0.477, 0.463, 0.435, 0.381], "OBP": [0.611, 0.594, 0.557, 0.489], "SLG": [0.778, 0.756, 0.710, 0.622]},
+      {"name": "Red Magikoopa", "OPS": [1.536, 1.333, 1.250, 1.167], "AVG": [0.527, 0.458, 0.429, 0.401], "OBP": [0.676, 0.587, 0.550, 0.513], "SLG": [0.860, 0.746, 0.700, 0.654]},
+      {"name": "Blue Toad", "OPS": [1.073, 1.235, 1.069, 1.150], "AVG": [0.368, 0.424, 0.367, 0.395], "OBP": [0.472, 0.543, 0.470, 0.506], "SLG": [0.601, 0.692, 0.599, 0.644]},
+      {"name": "Mario", "OPS": [1.105, 1.236, 1.200, 1.182], "AVG": [0.379, 0.424, 0.412, 0.406], "OBP": [0.486, 0.544, 0.528, 0.520], "SLG": [0.619, 0.692, 0.672, 0.662]},
+      {"name": "Green Paratroopa", "OPS": [1.217, 1.480, 0.741, 1.188], "AVG": [0.418, 0.508, 0.254, 0.408], "OBP": [0.535, 0.651, 0.326, 0.523], "SLG": [0.682, 0.829, 0.415, 0.665]},
+      {"name": "Yellow Shy Guy", "OPS": [0.963, 1.382, 1.438, 1.200], "AVG": [0.331, 0.474, 0.494, 0.412], "OBP": [0.424, 0.608, 0.633, 0.528], "SLG": [0.539, 0.774, 0.805, 0.672]},
+      {"name": "Toadsworth", "OPS": [1.371, 1.356, 1.083, 1.200], "AVG": [0.471, 0.465, 0.372, 0.412], "OBP": [0.603, 0.597, 0.477, 0.528], "SLG": [0.768, 0.759, 0.606, 0.672]},
+      {"name": "Red Paratroopa", "OPS": [1.119, 1.206, 0.897, 1.250], "AVG": [0.384, 0.414, 0.308, 0.429], "OBP": [0.492, 0.531, 0.395, 0.550], "SLG": [0.627, 0.675, 0.502, 0.700]},
+      {"name": "Green Koopa", "OPS": [1.218, 1.198, 0.917, 1.250], "AVG": [0.418, 0.411, 0.315, 0.429], "OBP": [0.536, 0.527, 0.403, 0.550], "SLG": [0.682, 0.671, 0.514, 0.700]},
+      {"name": "Green Magikoopa", "OPS": [1.208, 1.431, 1.167, 1.267], "AVG": [0.415, 0.491, 0.401, 0.435], "OBP": [0.532, 0.630, 0.513, 0.557], "SLG": [0.676, 0.801, 0.654, 0.710]},
+      {"name": "Bowser Jr", "OPS": [1.442, 1.431, 1.064, 1.278], "AVG": [0.495, 0.491, 0.365, 0.439], "OBP": [0.634, 0.630, 0.468, 0.562], "SLG": [0.808, 0.801, 0.596, 0.716]},
+      {"name": "Peach", "OPS": [1.229, 0.816, 1.167, 1.300], "AVG": [0.422, 0.280, 0.401, 0.446], "OBP": [0.541, 0.359, 0.513, 0.572], "SLG": [0.688, 0.457, 0.654, 0.728]},
+      {"name": "Waluigi", "OPS": [1.444, 0.923, 1.364, 1.357], "AVG": [0.496, 0.317, 0.468, 0.466], "OBP": [0.635, 0.406, 0.600, 0.597], "SLG": [0.809, 0.517, 0.764, 0.760]},
+      {"name": "Blue Noki", "OPS": [0.787, 1.056, 1.000, 1.364], "AVG": [0.270, 0.362, 0.343, 0.468], "OBP": [0.346, 0.465, 0.440, 0.600], "SLG": [0.441, 0.591, 0.560, 0.764]},
+      {"name": "Red Toad", "OPS": [1.208, 0.978, 1.944, 1.375], "AVG": [0.415, 0.336, 0.667, 0.472], "OBP": [0.532, 0.430, 0.855, 0.605], "SLG": [0.676, 0.548, 1.089, 0.770]},
+      {"name": "Daisy", "OPS": [1.216, 1.611, 0.966, 1.375], "AVG": [0.417, 0.553, 0.332, 0.472], "OBP": [0.535, 0.709, 0.425, 0.605], "SLG": [0.681, 0.902, 0.541, 0.770]},
+      {"name": "Luigi", "OPS": [1.217, 1.050, 0.917, 1.375], "AVG": [0.418, 0.360, 0.315, 0.472], "OBP": [0.535, 0.462, 0.403, 0.605], "SLG": [0.682, 0.588, 0.514, 0.770]},
+      {"name": "Blue Magikoopa", "OPS": [1.225, 1.365, 1.218, 1.417], "AVG": [0.421, 0.469, 0.418, 0.487], "OBP": [0.539, 0.601, 0.536, 0.623], "SLG": [0.686, 0.764, 0.682, 0.794]},
+      {"name": "Blue Dry Bones", "OPS": [1.063, 1.197, 1.160, 1.417], "AVG": [0.365, 0.411, 0.398, 0.487], "OBP": [0.468, 0.527, 0.510, 0.623], "SLG": [0.595, 0.670, 0.650, 0.794]},
+      {"name": "Yellow Pianta", "OPS": [1.250, 1.143, 1.600, 1.417], "AVG": [0.429, 0.392, 0.549, 0.487], "OBP": [0.550, 0.503, 0.704, 0.623], "SLG": [0.700, 0.640, 0.896, 0.794]},
+      {"name": "Black Shy Guy", "OPS": [0.915, 1.262, 1.591, 1.438], "AVG": [0.314, 0.433, 0.546, 0.494], "OBP": [0.403, 0.555, 0.700, 0.633], "SLG": [0.512, 0.707, 0.891, 0.805]},
+      {"name": "Boo", "OPS": [0.972, 1.208, 1.200, 1.450], "AVG": [0.334, 0.415, 0.412, 0.498], "OBP": [0.428, 0.532, 0.528, 0.638], "SLG": [0.544, 0.676, 0.672, 0.812]},
+      {"name": "Yellow Toad", "OPS": [1.065, 1.258, 1.200, 1.455], "AVG": [0.366, 0.432, 0.412, 0.500], "OBP": [0.469, 0.554, 0.528, 0.640], "SLG": [0.596, 0.704, 0.672, 0.815]},
+      {"name": "Green Shy Guy", "OPS": [1.208, 1.250, 1.200, 1.471], "AVG": [0.415, 0.429, 0.412, 0.505], "OBP": [0.532, 0.550, 0.528, 0.647], "SLG": [0.676, 0.700, 0.672, 0.824]},
+      {"name": "Diddy Kong", "OPS": [1.231, 0.643, 1.417, 1.500], "AVG": [0.423, 0.221, 0.487, 0.515], "OBP": [0.542, 0.283, 0.623, 0.660], "SLG": [0.689, 0.360, 0.794, 0.840]},
+      {"name": "Blue Shy Guy", "OPS": [0.975, 1.160, 1.611, 1.500], "AVG": [0.335, 0.398, 0.553, 0.515], "OBP": [0.429, 0.510, 0.709, 0.660], "SLG": [0.546, 0.650, 0.902, 0.840]},
+      {"name": "Green Toad", "OPS": [1.130, 0.929, 1.133, 1.571], "AVG": [0.388, 0.319, 0.389, 0.539], "OBP": [0.497, 0.409, 0.499, 0.691], "SLG": [0.633, 0.520, 0.634, 0.880]},
+      {"name": "Goomba", "OPS": [1.130, 1.000, 1.286, 1.571], "AVG": [0.388, 0.343, 0.441, 0.539], "OBP": [0.497, 0.440, 0.566, 0.691], "SLG": [0.633, 0.560, 0.720, 0.880]},
+      {"name": "Blue Pianta", "OPS": [1.200, 1.000, 1.286, 1.571], "AVG": [0.412, 0.343, 0.441, 0.539], "OBP": [0.528, 0.440, 0.566, 0.691], "SLG": [0.672, 0.560, 0.720, 0.880]},
+      {"name": "Birdo", "OPS": [0.846, 1.409, 1.739, 1.609], "AVG": [0.291, 0.484, 0.597, 0.552], "OBP": [0.372, 0.620, 0.765, 0.708], "SLG": [0.474, 0.789, 0.974, 0.901]},
+      {"name": "Fire Bro", "OPS": [2.046, 2.247, 2.400, 1.615], "AVG": [0.703, 0.772, 0.825, 0.554], "OBP": [0.900, 0.989, 1.056, 0.711], "SLG": [1.146, 1.258, 1.344, 0.904]},
+      {"name": "Wario", "OPS": [1.333, 1.455, 1.750, 1.800], "AVG": [0.458, 0.500, 0.601, 0.618], "OBP": [0.587, 0.640, 0.770, 0.792], "SLG": [0.746, 0.815, 0.980, 1.008]},
+      {"name": "King Boo", "OPS": [2.047, 1.952, 1.761, 1.800], "AVG": [0.703, 0.671, 0.605, 0.618], "OBP": [0.901, 0.859, 0.775, 0.792], "SLG": [1.146, 1.093, 0.986, 1.008]},
+      {"name": "Boomerang Bro", "OPS": [1.583, 1.804, 1.778, 1.889], "AVG": [0.543, 0.619, 0.611, 0.649], "OBP": [0.697, 0.794, 0.782, 0.831], "SLG": [0.886, 1.010, 0.996, 1.058]},
+      {"name": "Red Koopa", "OPS": [1.644, 1.536, 1.474, 1.917], "AVG": [0.564, 0.527, 0.506, 0.658], "OBP": [0.723, 0.676, 0.649, 0.843], "SLG": [0.921, 0.860, 0.825, 1.074]},
+      {"name": "Hammer Bro", "OPS": [1.269, 1.320, 1.455, 2.022], "AVG": [0.436, 0.453, 0.500, 0.694], "OBP": [0.558, 0.581, 0.640, 0.890], "SLG": [0.711, 0.739, 0.815, 1.132]},
+      {"name": "Petey Piranha", "OPS": [2.115, 1.986, 2.217, 2.073], "AVG": [0.726, 0.682, 0.761, 0.712], "OBP": [0.931, 0.874, 0.975, 0.912], "SLG": [1.184, 1.112, 1.242, 1.161]}
+    ];
+
+    const seasons = ['Season 1', 'Season 2', 'Season 2.5', 'Season 3'];
+    let currentStat = 'OPS'; // Default active stat
+    const traces = [];
+    const playerColors = {};
+
+    // Get rainbow progression mapped based on total players
+    function getRainbowColor(index, total) {
+      const h = (index / total) * 320;
+      return `hsla(${h}, 85%, 60%, 1)`;
+    }
+
+    // Build standard Plotly Trace structures
+    players.forEach((player, idx) => {
+      const color = getRainbowColor(idx, players.length);
+      playerColors[player.name] = color;
+      
+      traces.push({
+        x: seasons,
+        y: player[currentStat],
+        name: player.name,
+        type: 'scatter',
+        mode: 'lines+markers',
+        line: { width: 3, color: color },
+        marker: { size: 8 },
+        connectgaps: true,
+        visible: true,
+        hovertemplate: `<b>${player.name}</b><br>${currentStat}: %{y:.3f}<br><extra></extra>`
+      });
+    });
+
+    // Helper to calculate max values and establish optimized tick ranges dynamically
+    function getStatAxisConfig(statType) {
+      let maxVal = 0;
+      players.forEach(p => {
+        p[statType].forEach(val => {
+          if (val !== null && val > maxVal) maxVal = val;
+        });
+      });
+      
+      const roundedMax = Math.ceil(maxVal * 1000) / 1000;
+      const targetCeiling = roundedMax + 0.200; // Formula: Top of range = largest stat + 0.200
+      
+      // Select best intervals for ticks to avoid squishing
+      let dtick = 0.200;
+      if (statType === 'AVG') dtick = 0.100;
+      if (statType === 'OBP') dtick = 0.100;
+      
+      return {
+        range: [0.100, targetCeiling],
+        dtick: dtick
+      };
+    }
+
+    const currentAxisConfig = getStatAxisConfig(currentStat);
+
+    const layout = {
+      paper_bgcolor: '#0f131a',
+      plot_bgcolor: '#0f131a',
+      margin: { l: 60, r: 25, t: 20, b: 40 },
+      hovermode: 'closest',
+      showlegend: false,
+      xaxis: {
+        gridcolor: '#2d3748',
+        tickfont: { color: '#a0aec0', size: 11 }
+      },
+      yaxis: {
+        title: { text: `${currentStat} Performance`, font: { color: '#a0aec0', size: 12 } },
+        gridcolor: '#2d3748',
+        zerolinecolor: '#2d3748',
+        tickfont: { color: '#a0aec0', size: 11 },
+        tickmode: 'linear',
+        tick0: 0.100,
+        dtick: currentAxisConfig.dtick,
+        range: currentAxisConfig.range
+      }
+    };
+
+    const config = {
+      responsive: true,
+      displayModeBar: false
+    };
+
+    // Draw Plot
+    Plotly.newPlot('chart', traces, layout, config);
+
+    // Render Interactive Grid
+    const legendGrid = document.getElementById('legend-grid');
+    players.forEach((player, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'legend-btn';
+      btn.id = `pbtn-${idx}`;
+      btn.innerText = player.name;
+      btn.style.borderColor = playerColors[player.name];
+      btn.style.boxShadow = `0 0 4px ${playerColors[player.name]}40`;
+      btn.style.color = '#ffffff';
+      btn.style.background = `linear-gradient(135deg, #1a202c 0%, ${playerColors[player.name]}15 100%)`;
+
+      btn.addEventListener('click', () => {
+        togglePlayer(idx);
+      });
+
+      legendGrid.appendChild(btn);
+    });
+
+    // Toggle player traces helper
+    function togglePlayer(idx, forceState = null) {
+      let isCurrentlyVisible = traces[idx].visible;
+      let nextState;
+      
+      if (forceState !== null) {
+        nextState = forceState;
+      } else {
+        nextState = (isCurrentlyVisible === true) ? 'legendonly' : true;
+      }
+
+      Plotly.restyle('chart', { visible: nextState }, [idx]);
+      traces[idx].visible = nextState;
+      
+      const btn = document.getElementById(`pbtn-${idx}`);
+      if (nextState === 'legendonly') {
+        btn.classList.add('inactive');
+      } else {
+        btn.classList.remove('inactive');
+      }
+    }
+
+    // "Select All" & "Clear All" Handlers
+    document.getElementById('selectAllBtn').addEventListener('click', () => {
+      players.forEach((_, idx) => togglePlayer(idx, true));
+    });
+
+    document.getElementById('clearAllBtn').addEventListener('click', () => {
+      players.forEach((_, idx) => togglePlayer(idx, 'legendonly'));
+    });
+
+    // Sidebar UI logic
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('overlay');
+    const trigger = document.getElementById('menu-trigger');
+    const closeBtn = document.getElementById('sidebarClose');
+
+    trigger.addEventListener('click', () => {
+      sidebar.classList.add('open');
+      overlay.classList.add('show');
+    });
+
+    function closeSidebar() {
+      sidebar.classList.remove('open');
+      overlay.classList.remove('show');
+    }
+
+    closeBtn.addEventListener('click', closeSidebar);
+    overlay.addEventListener('click', closeSidebar);
+
+    // Stat Switch Logic
+    const statButtons = document.querySelectorAll('.stat-option');
+    statButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        // Update active menu styling
+        statButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        
+        currentStat = btn.getAttribute('data-stat');
+        
+        // Recalculate dynamic axis ceiling limits & tick spacing
+        const newAxisConfig = getStatAxisConfig(currentStat);
+
+        // Map and restyle plot traces
+        const updatedY = players.map(p => p[currentStat]);
+        
+        const update = {
+          y: updatedY,
+          hovertemplate: updatedY.map((_, i) => `<b>${players[i].name}</b><br>${currentStat}: %{y:.3f}<br><extra></extra>`)
+        };
+
+        Plotly.update('chart', update, {
+          'yaxis.title.text': `${currentStat} Performance`,
+          'yaxis.range': newAxisConfig.range,
+          'yaxis.dtick': newAxisConfig.dtick
+        });
+        
+        // Save state values on local traces for toggle logic compatibility
+        players.forEach((p, idx) => {
+          traces[idx].y = p[currentStat];
+        });
+
+        closeSidebar();
+      });
+    });
+  </script>
+</body>
+</html>
